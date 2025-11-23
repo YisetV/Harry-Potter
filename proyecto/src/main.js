@@ -1,24 +1,87 @@
-import './style.css'
-import javascriptLogo from './javascript.svg'
-import viteLogo from '/vite.svg'
-import { setupCounter } from './counter.js'
+// main.js
+import { supabase } from "./supabase.js";
+import { mostrarRegistro } from "./registro.js";
+import { mostrarLogin } from "./login.js";
+import { mostrarMVP } from "./mvp.js";    // INSTAGRAM MVP (PUBLICACIONES)
 
-document.querySelector('#app').innerHTML = `
-  <div>
-    <a href="https://vite.dev" target="_blank">
-      <img src="${viteLogo}" class="logo" alt="Vite logo" />
-    </a>
-    <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-      <img src="${javascriptLogo}" class="logo vanilla" alt="JavaScript logo" />
-    </a>
-    <h1>Hello Vite!</h1>
-    <div class="card">
-      <button id="counter" type="button"></button>
-    </div>
-    <p class="read-the-docs">
-      Click on the Vite logo to learn more
-    </p>
-  </div>
-`
 
-setupCounter(document.querySelector('#counter'))
+
+
+const routes = {
+  register: mostrarRegistro,
+  login: mostrarLogin,
+  actividades: mostrarMVP,   // <<--- AQUÍ llamas al módulo Instagram
+  
+};
+
+
+async function CerrarSesion() {
+  await supabase.auth.signOut();
+  await cargarMenu();
+  mostrarLogin(); // Después de cerrar sesión, va al login
+}
+
+
+export async function cargarMenu() {
+  const menu = document.getElementById("menu");
+  if (!menu) return;
+
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+
+  // Usuario no autenticado
+  if (!user) {
+    menu.innerHTML = `
+      <div>
+        <button data-action="register">Registrarse</button>
+        <button data-action="login">Iniciar sesión</button>
+      </div>
+    `;
+  }
+
+  // Usuario autenticado
+  else {
+    menu.innerHTML = `
+      <div>
+        <button data-action="actividades">Publicaciones</button>
+        <button data-action="usuarios">Usuarios</button>
+        <button data-action="logout">Cerrar sesión</button>
+        ${
+          user.email === "admin@mail.com"
+            ? '<button data-action="admin">Admin</button>'
+            : ""
+        }
+      </div>
+    `;
+  }
+
+  // Listeners del menú
+  menu.querySelectorAll("button").forEach((button) => {
+    const action = button.getAttribute("data-action");
+
+    if (action === "logout") {
+      button.addEventListener("click", CerrarSesion);
+    } else if (routes[action]) {
+      button.addEventListener("click", () => routes[action]());
+    }
+  });
+}
+
+// =========================
+// 🚀 Iniciar App
+// =========================
+document.addEventListener("DOMContentLoaded", async () => {
+  await cargarMenu();
+
+  const { data: { user } } = await supabase.auth.getUser();
+
+  // Mostrar pantalla inicial según estado del usuario
+  if (user) {
+    mostrarMVP();  // Si está logueado, va directo al "Instagram MVP"
+  } else {
+    mostrarLogin();
+  }
+});
+// 🌀 Llamamos la función apenas cargue la página
+document.addEventListener("DOMContentLoaded", cargarMenu);
